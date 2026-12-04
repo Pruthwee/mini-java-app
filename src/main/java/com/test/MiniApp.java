@@ -1,10 +1,17 @@
 package com.test;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.net.ServerSocket;
 import java.util.Properties;
+
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.ssm.SsmClient;
+import software.amazon.awssdk.services.ssm.model.GetParametersByPathRequest;
+import software.amazon.awssdk.services.ssm.model.GetParametersByPathResponse;
+import software.amazon.awssdk.services.ssm.model.Parameter;
+import software.amazon.awssdk.services.ssm.model.SsmException;
 
 /**
  * Mini Java Application with intentional containerization blockers for testing
@@ -14,9 +21,8 @@ public class MiniApp {
     // BLOCKER: Hardcoded port number
     private static final int SERVER_PORT = 8080;
     
-    // BLOCKER: Hardcoded absolute file path
-    private static final String CONFIG_FILE_PATH = "/opt/app/config/app.properties";
-    private static final String LOG_FILE_PATH = "/var/log/mini-app.log";
+    // Log storage moved to Amazon S3 (cr-java-0063)
+    private static final String LOG_S3_KEY = "mini-app.log";
     
     public static void main(String[] args) {
         System.out.println("Starting Mini Java Application...");
@@ -40,35 +46,49 @@ public class MiniApp {
     
     private void loadConfiguration() {
         try {
-            // BLOCKER: Hardcoded absolute file path
-            File configFile = new File(CONFIG_FILE_PATH);
-            if (configFile.exists()) {
+            // Configuration is now read from AWS Systems Manager Parameter Store (cr-java-0070)
+            // This also replaces the java.io.File usage (cr-java-0063) with Parameter Store
+            String paramPath = System.getenv().getOrDefault("APP_PARAMETER_PATH", "/app/config/");
+            SsmClient ssmClient = SsmClient.create();
+            try {
+                GetParametersByPathRequest request = GetParametersByPathRequest.builder()
+                        .path(paramPath)
+                        .recursive(true)
+                        .withDecryption(true)
+                        .build();
+                GetParametersByPathResponse response = ssmClient.getParametersByPath(request);
                 Properties props = new Properties();
-                props.load(new FileInputStream(configFile));
-                System.out.println("Configuration loaded from: " + CONFIG_FILE_PATH);
-            } else {
-                System.out.println("Warning: Configuration file not found at: " + CONFIG_FILE_PATH);
+                for (Parameter param : response.parameters()) {
+                    String key = param.name().substring(param.name().lastIndexOf('/') + 1);
+                    props.setProperty(key, param.value());
+                }
+                System.out.println("Configuration loaded from Parameter Store path: " + paramPath);
+            } catch (SsmException e) {
+                System.out.println("Warning: Configuration not found in Parameter Store path: " + paramPath);
             }
-        } catch (IOException e) {
+        } catch (SdkException e) {
             System.err.println("Failed to load configuration: " + e.getMessage());
         }
     }
     
     private void initializeLogging() {
         try {
-            // BLOCKER: Hardcoded absolute path for log file
-            File logDir = new File("/var/log");
-            if (!logDir.exists()) {
-                logDir.mkdirs();
+            // Log initialization moved to Amazon S3 (cr-java-0063)
+            String bucketName = System.getenv("APP_S3_BUCKET");
+            String logKey = System.getenv().getOrDefault("APP_LOG_S3_KEY", LOG_S3_KEY);
+            if (bucketName == null || bucketName.isEmpty()) {
+                System.out.println("Warning: Log bucket not set, skipping S3 log initialization");
+                return;
             }
-            
-            File logFile = new File(LOG_FILE_PATH);
-            if (!logFile.exists()) {
-                logFile.createNewFile();
-            }
-            
-            System.out.println("Logging initialized at: " + LOG_FILE_PATH);
-        } catch (IOException e) {
+            S3Client s3Client = S3Client.create();
+            PutObjectRequest putRequest = PutObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(logKey)
+                    .contentType("text/plain")
+                    .build();
+            s3Client.putObject(putRequest, RequestBody.fromString(""));
+            System.out.println("Logging initialized at S3 bucket: " + bucketName + ", key: " + logKey);
+        } catch (SdkException e) {
             System.err.println("Failed to initialize logging: " + e.getMessage());
         }
     }
