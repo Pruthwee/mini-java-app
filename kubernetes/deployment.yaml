@@ -1,0 +1,159 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "{{NAMESPACE}}"
+  namespace: "{{NAMESPACE}}"
+  labels:
+    app: "{{NAMESPACE}}"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: "{{NAMESPACE}}"
+  template:
+    metadata:
+      labels:
+        app: "{{NAMESPACE}}"
+    spec:
+      containers:
+        - name: "{{NAMESPACE}}"
+          image: "{{IMAGE_URI}}"
+          ports:
+            - containerPort: 8080
+              name: http
+            - containerPort: 8081
+              name: health
+          env:
+            - name: CONFIG_PATH
+              value: "/app/config/app.properties"
+            - name: LOG_PATH
+              value: "/app/logs/mini-app.log"
+            - name: DB_HOST
+              value: "{{DB_HOST}}"
+            - name: DB_PORT
+              value: "{{DB_PORT}}"
+            - name: DB_NAME
+              value: "{{DB_NAME}}"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: db-password
+            - name: REDIS_HOST
+              value: "{{REDIS_HOST}}"
+            - name: REDIS_PORT
+              value: "{{REDIS_PORT}}"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: redis-password
+            - name: EXTERNAL_API_URL
+              value: "{{EXTERNAL_API_URL}}"
+            - name: EXTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: external-api-key
+            - name: PAYMENT_SERVICE_URL
+              value: "{{PAYMENT_SERVICE_URL}}"
+            - name: PAYMENT_SERVICE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: payment-username
+            - name: PAYMENT_SERVICE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: payment-password
+            - name: SECURITY_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: jwt-secret
+            - name: SECURITY_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: admin-username
+            - name: SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: admin-password
+            - name: SECURITY_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: encryption-key
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: monitoring-username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: monitoring-password
+            - name: MESSAGING_RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: rabbitmq-username
+            - name: MESSAGING_RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "{{NAMESPACE}}-secrets"
+                  key: rabbitmq-password
+            - name: JAVA_OPTS
+              value: "-Xmx512m -Xms256m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: config-volume
+              mountPath: /app/config
+              readOnly: true
+            - name: logs-volume
+              mountPath: /app/logs
+            - name: temp-volume
+              mountPath: /tmp/mini-app
+            - name: uploads-volume
+              mountPath: /opt/uploads
+      volumes:
+        - name: config-volume
+          configMap:
+            name: "{{NAMESPACE}}-config"
+        - name: logs-volume
+          emptyDir: {}
+        - name: temp-volume
+          emptyDir: {}
+        - name: uploads-volume
+          emptyDir: {}

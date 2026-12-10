@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: "{{NAMESPACE}}-config"
+  namespace: "{{NAMESPACE}}"
+  labels:
+    app: "{{NAMESPACE}}"
+data:
+  CONFIG_PATH: "/app/config/app.properties"
+  LOG_PATH: "/app/logs/mini-app.log"
+  DB_HOST: "{{DB_HOST}}"
+  DB_PORT: "{{DB_PORT}}"
+  DB_NAME: "{{DB_NAME}}"
+  REDIS_HOST: "{{REDIS_HOST}}"
+  REDIS_PORT: "{{REDIS_PORT}}"
+  EXTERNAL_API_URL: "{{EXTERNAL_API_URL}}"
+  PAYMENT_SERVICE_URL: "{{PAYMENT_SERVICE_URL}}"
