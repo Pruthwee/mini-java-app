@@ -43,7 +43,7 @@
             <artifactId>HikariCP</artifactId>
             <version>7.1.0</version>
             <exclusions>
-                <!-- keep the project's own slf4j 1.7 / logback 1.2 pairing working -->
+                <!-- updated bt rahul keep the project's own slf4j 1.7 / logback 1.2 pairing working -->
                 <exclusion>
                     <groupId>org.slf4j</groupId>
                     <artifactId>slf4j-api</artifactId>
